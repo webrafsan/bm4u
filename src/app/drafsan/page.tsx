@@ -38,7 +38,9 @@ import {
   Wallet,
   User,
   Eye,
-  EyeOff
+  EyeOff,
+  Star,
+  Sparkles
 } from 'lucide-react';
 import { Product, OrderRecord, OrderStatus, ProductCategory, BlogPost } from '@/types';
 
@@ -145,6 +147,7 @@ export default function AdminDashboardPage() {
     guarantee: '24 Hours Full Replacement Guarantee',
     isPopular: false,
     isSpecial: false,
+    isFeatured: false,
   });
 
   // Check auth session
@@ -317,11 +320,52 @@ export default function AdminDashboardPage() {
     }
   };
 
+  // Quick 1-click Toggle Featured
+  const handleToggleFeatured = async (product: Product, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const nextVal = !(product.isFeatured || product.isPopular);
+    setProducts(prev => prev.map(p => p.id === product.id ? { ...p, isFeatured: nextVal, isPopular: nextVal } : p));
+    try {
+      const res = await fetch(`/api/products/${product.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isFeatured: nextVal, isPopular: nextVal }),
+      });
+      if (!res.ok) {
+        fetchData();
+      }
+    } catch {
+      fetchData();
+    }
+  };
+
+  // Quick 1-click Toggle Special Item
+  const handleToggleSpecial = async (product: Product, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const nextVal = !product.isSpecial;
+    setProducts(prev => prev.map(p => p.id === product.id ? { ...p, isSpecial: nextVal } : p));
+    try {
+      const res = await fetch(`/api/products/${product.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isSpecial: nextVal }),
+      });
+      if (!res.ok) {
+        fetchData();
+      }
+    } catch {
+      fetchData();
+    }
+  };
+
   // Save / Update Product
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     const payload = {
       ...productForm,
+      isFeatured: Boolean(productForm.isFeatured),
+      isPopular: Boolean(productForm.isFeatured || productForm.isPopular),
+      isSpecial: Boolean(productForm.isSpecial),
       features: typeof productForm.features === 'string'
         ? productForm.features.split('\n').filter(Boolean)
         : productForm.features,
@@ -514,7 +558,14 @@ export default function AdminDashboardPage() {
   // Filtered Products
   const filteredProducts = useMemo(() => {
     return products.filter(p => {
-      if (productCatFilter !== 'all' && p.category !== productCatFilter) return false;
+      if (productCatFilter === 'featured') {
+        if (!p.isFeatured && !p.isPopular) return false;
+      } else if (productCatFilter === 'special-item') {
+        if (!p.isSpecial && p.category !== 'special-item') return false;
+      } else if (productCatFilter !== 'all' && p.category !== productCatFilter) {
+        return false;
+      }
+
       if (productSearch.trim()) {
         const q = productSearch.toLowerCase();
         const inTitle = p.title.toLowerCase().includes(q);
@@ -1061,6 +1112,55 @@ export default function AdminDashboardPage() {
                   />
                 </div>
 
+                {/* Filter Pills */}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    onClick={() => setProductCatFilter('all')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                      productCatFilter === 'all'
+                        ? 'bg-[#0F172A] text-white'
+                        : 'bg-white text-[#475569] border border-[#CBD5E1] hover:text-[#0F172A]'
+                    }`}
+                  >
+                    All ({products.length})
+                  </button>
+                  <button
+                    onClick={() => setProductCatFilter('featured')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 ${
+                      productCatFilter === 'featured'
+                        ? 'bg-[#FBAD18] text-[#0F172A] shadow-xs'
+                        : 'bg-white text-[#92400E] border border-[#FCD34D] hover:bg-[#FEF3C7]'
+                    }`}
+                  >
+                    <Star className="w-3 h-3 fill-[#F59E0B] text-[#F59E0B]" />
+                    Featured ({products.filter(p => p.isFeatured || p.isPopular).length})
+                  </button>
+                  <button
+                    onClick={() => setProductCatFilter('special-item')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 ${
+                      productCatFilter === 'special-item'
+                        ? 'bg-rose-500 text-white shadow-xs'
+                        : 'bg-white text-rose-600 border border-rose-200 hover:bg-rose-50'
+                    }`}
+                  >
+                    <Sparkles className="w-3 h-3 text-rose-500 fill-rose-500" />
+                    Special ({products.filter(p => p.isSpecial || p.category === 'special-item').length})
+                  </button>
+
+                  <select
+                    value={productCatFilter}
+                    onChange={e => setProductCatFilter(e.target.value)}
+                    className="py-1.5 px-3 bg-white border border-[#CBD5E1] rounded-lg text-xs font-semibold text-[#0F172A] focus:outline-none"
+                  >
+                    <option value="all">Category: All</option>
+                    <option value="business-manager">Business Manager</option>
+                    <option value="verified-bm">Verified BM</option>
+                    <option value="facebook-account">Facebook Account</option>
+                    <option value="tiktok-account">TikTok Account</option>
+                    <option value="special-item">Special Item</option>
+                  </select>
+                </div>
+
                 <button
                   onClick={() => {
                     setEditingProduct(null);
@@ -1080,10 +1180,11 @@ export default function AdminDashboardPage() {
                       guarantee: '24 Hours Full Replacement Guarantee',
                       isPopular: false,
                       isSpecial: false,
+                      isFeatured: false,
                     });
                     setIsAddProductModalOpen(true);
                   }}
-                  className="py-2 px-3.5 bg-gradient-to-r from-[#FBAD18] to-[#E69D0E] text-[#0F172A] font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-sm"
+                  className="py-2 px-3.5 bg-gradient-to-r from-[#FBAD18] to-[#E69D0E] text-[#0F172A] font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-sm cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Add Product</span>
@@ -1099,6 +1200,7 @@ export default function AdminDashboardPage() {
                     <tr className="bg-[#F8FAFC] text-[#64748B] uppercase font-bold tracking-wider border-b border-[#E2E8F0]">
                       <th className="p-3.5 pl-5">Product Details</th>
                       <th className="p-3.5">Category</th>
+                      <th className="p-3.5">Featured & Special (1-Click Toggle)</th>
                       <th className="p-3.5">Price</th>
                       <th className="p-3.5">Stock</th>
                       <th className="p-3.5">Format & Limit</th>
@@ -1106,77 +1208,118 @@ export default function AdminDashboardPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#F1F5F9]">
-                    {filteredProducts.map(p => (
-                      <tr key={p.id} className="hover:bg-[#F8FAFC]/80 transition-colors">
-                        <td className="p-3.5 pl-5 max-w-xs">
-                          <div className="font-bold text-sm text-[#0F172A] line-clamp-1">{p.title}</div>
-                          <div className="text-[11px] text-[#64748B]">ID: {p.id} • {p.country || 'Global'}</div>
-                        </td>
-                        <td className="p-3.5">
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#F1F5F9] text-[#475569] uppercase border border-[#CBD5E1]">
-                            {p.category}
-                          </span>
-                        </td>
-                        <td className="p-3.5 font-extrabold text-sm text-[#0F172A]">${p.price}</td>
-                        <td className="p-3.5">
-                          <div className="flex items-center gap-2">
-                            <button
-                              onClick={() => handleAdjustStock(p.id, -1)}
-                              className="w-6 h-6 rounded bg-[#F1F5F9] font-bold text-[#475569] flex items-center justify-center"
-                            >
-                              -
-                            </button>
-                            <span className="font-bold font-mono px-2">{p.stock}</span>
-                            <button
-                              onClick={() => handleAdjustStock(p.id, 1)}
-                              className="w-6 h-6 rounded bg-[#F1F5F9] font-bold text-[#475569] flex items-center justify-center"
-                            >
-                              +
-                            </button>
-                          </div>
-                        </td>
-                        <td className="p-3.5">
-                          <div className="font-semibold text-[#334155]">{p.limit || 'No Limit'}</div>
-                          <div className="text-[10px] text-[#64748B] font-mono truncate max-w-[140px]">{p.format}</div>
-                        </td>
-                        <td className="p-3.5 text-right pr-5">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              onClick={() => {
-                                setEditingProduct(p);
-                                setProductForm({
-                                  title: p.title,
-                                  category: p.category,
-                                  price: p.price,
-                                  originalPrice: p.originalPrice || 0,
-                                  country: p.country || 'Global',
-                                  countryCode: p.countryCode || 'UN',
-                                  lines: (p.lines as any) || 'n/a',
-                                  limit: p.limit || '',
-                                  format: p.format || '',
-                                  stock: p.stock,
-                                  features: Array.isArray(p.features) ? p.features.join('\n') : '',
-                                  description: p.description || '',
-                                  guarantee: p.guarantee || '',
-                                  isPopular: Boolean(p.isPopular),
-                                  isSpecial: Boolean(p.isSpecial),
-                                });
-                                setIsAddProductModalOpen(true);
-                              }}
-                              className="p-1.5 text-[#64748B] hover:text-[#0F172A]"
-                            >
-                              <Edit3 className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              onClick={() => handleDeleteProduct(p.id, p.title)}
-                              className="p-1.5 text-red-400 hover:text-red-600"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
+                    {filteredProducts.map(p => {
+                      const isFeat = Boolean(p.isFeatured || p.isPopular);
+                      const isSpec = Boolean(p.isSpecial || p.category === 'special-item');
+
+                      return (
+                        <tr key={p.id} className="hover:bg-[#F8FAFC]/80 transition-colors">
+                          <td className="p-3.5 pl-5 max-w-xs">
+                            <div className="font-bold text-sm text-[#0F172A] line-clamp-1">{p.title}</div>
+                            <div className="text-[11px] text-[#64748B]">ID: {p.id} • {p.country || 'Global'}</div>
+                          </td>
+                          <td className="p-3.5">
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#F1F5F9] text-[#475569] uppercase border border-[#CBD5E1]">
+                              {p.category}
+                            </span>
+                          </td>
+                          <td className="p-3.5">
+                            <div className="flex items-center gap-2">
+                              {/* 1-Click Featured Toggle */}
+                              <button
+                                type="button"
+                                onClick={(e) => handleToggleFeatured(p, e)}
+                                className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all flex items-center gap-1 cursor-pointer border ${
+                                  isFeat
+                                    ? 'bg-[#FEF3C7] text-[#92400E] border-[#FCD34D] shadow-2xs hover:bg-[#FDE68A]'
+                                    : 'bg-[#F8FAFC] text-[#94A3B8] border-[#CBD5E1] hover:bg-[#FEF3C7] hover:text-[#92400E] hover:border-[#FCD34D]'
+                                }`}
+                                title={isFeat ? 'Click to unmark Featured' : 'Click to mark as Featured (pins to top on frontend)'}
+                              >
+                                <Star className={`w-3 h-3 ${isFeat ? 'fill-[#F59E0B] text-[#F59E0B]' : ''}`} />
+                                <span>{isFeat ? 'Featured' : '+ Feature'}</span>
+                              </button>
+
+                              {/* 1-Click Special Item Toggle */}
+                              <button
+                                type="button"
+                                onClick={(e) => handleToggleSpecial(p, e)}
+                                className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all flex items-center gap-1 cursor-pointer border ${
+                                  isSpec
+                                    ? 'bg-rose-50 text-rose-700 border-rose-200 shadow-2xs hover:bg-rose-100'
+                                    : 'bg-[#F8FAFC] text-[#94A3B8] border-[#CBD5E1] hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200'
+                                }`}
+                                title={isSpec ? 'Click to unmark Special Item' : 'Click to mark as Special Item'}
+                              >
+                                <Sparkles className={`w-3 h-3 ${isSpec ? 'text-rose-500 fill-rose-500' : ''}`} />
+                                <span>{isSpec ? 'Special' : '+ Special'}</span>
+                              </button>
+                            </div>
+                          </td>
+                          <td className="p-3.5 font-extrabold text-sm text-[#0F172A]">${p.price}</td>
+                          <td className="p-3.5">
+                            <div className="flex items-center gap-2">
+                              <button
+                                onClick={() => handleAdjustStock(p.id, -1)}
+                                className="w-6 h-6 rounded bg-[#F1F5F9] font-bold text-[#475569] flex items-center justify-center cursor-pointer"
+                              >
+                                -
+                              </button>
+                              <span className="font-bold font-mono px-2">{p.stock}</span>
+                              <button
+                                onClick={() => handleAdjustStock(p.id, 1)}
+                                className="w-6 h-6 rounded bg-[#F1F5F9] font-bold text-[#475569] flex items-center justify-center cursor-pointer"
+                              >
+                                +
+                              </button>
+                            </div>
+                          </td>
+                          <td className="p-3.5">
+                            <div className="font-semibold text-[#334155]">{p.limit || 'No Limit'}</div>
+                            <div className="text-[10px] text-[#64748B] font-mono truncate max-w-[140px]">{p.format}</div>
+                          </td>
+                          <td className="p-3.5 text-right pr-5">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                onClick={() => {
+                                  setEditingProduct(p);
+                                  setProductForm({
+                                    title: p.title,
+                                    category: p.category,
+                                    price: p.price,
+                                    originalPrice: p.originalPrice || 0,
+                                    country: p.country || 'Global',
+                                    countryCode: p.countryCode || 'UN',
+                                    lines: (p.lines as any) || 'n/a',
+                                    limit: p.limit || '',
+                                    format: p.format || '',
+                                    stock: p.stock,
+                                    features: Array.isArray(p.features) ? p.features.join('\n') : '',
+                                    description: p.description || '',
+                                    guarantee: p.guarantee || '',
+                                    isPopular: Boolean(p.isPopular || p.isFeatured),
+                                    isSpecial: Boolean(p.isSpecial),
+                                    isFeatured: Boolean(p.isFeatured || p.isPopular),
+                                  });
+                                  setIsAddProductModalOpen(true);
+                                }}
+                                className="p-1.5 text-[#64748B] hover:text-[#0F172A] cursor-pointer"
+                                title="Edit Product"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                onClick={() => handleDeleteProduct(p.id, p.title)}
+                                className="p-1.5 text-red-400 hover:text-red-600 cursor-pointer"
+                                title="Delete Product"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -1220,16 +1363,88 @@ export default function AdminDashboardPage() {
                           <option value="special-item">Special Item</option>
                         </select>
                       </div>
-                      <div>
-                        <label className="block font-bold text-[#475569] mb-1">Price ($ USD)</label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="block font-bold text-[#475569] mb-1">Price ($)</label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            required
+                            value={productForm.price}
+                            onChange={e => setProductForm({ ...productForm, price: parseFloat(e.target.value) || 0 })}
+                            className="w-full p-2.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl font-medium focus:ring-2 focus:ring-[#FBAD18] focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-[#475569] mb-1">Original ($)</label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            value={productForm.originalPrice}
+                            onChange={e => setProductForm({ ...productForm, originalPrice: parseFloat(e.target.value) || 0 })}
+                            className="w-full p-2.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl font-medium"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Featured & Special Item Toggles */}
+                    <div className="grid grid-cols-2 gap-3 p-3 bg-[#F8FAFC] border border-[#CBD5E1] rounded-2xl">
+                      <label className="flex items-center gap-2.5 cursor-pointer select-none">
                         <input
-                          type="number"
-                          step="0.01"
-                          required
-                          value={productForm.price}
-                          onChange={e => setProductForm({ ...productForm, price: parseFloat(e.target.value) || 0 })}
-                          className="w-full p-2.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl font-medium focus:ring-2 focus:ring-[#FBAD18] focus:outline-none"
+                          type="checkbox"
+                          checked={Boolean(productForm.isFeatured)}
+                          onChange={e => setProductForm({ ...productForm, isFeatured: e.target.checked, isPopular: e.target.checked })}
+                          className="w-4 h-4 rounded text-[#FBAD18] focus:ring-[#FBAD18] accent-[#FBAD18] cursor-pointer"
                         />
+                        <div>
+                          <span className="font-bold text-[#0F172A] flex items-center gap-1">
+                            <Star className="w-3.5 h-3.5 fill-[#F59E0B] text-[#F59E0B]" />
+                            Featured Product
+                          </span>
+                          <span className="text-[10px] text-[#64748B] block">Show 1st in shop & catalog</span>
+                        </div>
+                      </label>
+
+                      <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(productForm.isSpecial)}
+                          onChange={e => setProductForm({ ...productForm, isSpecial: e.target.checked })}
+                          className="w-4 h-4 rounded text-rose-500 focus:ring-rose-500 accent-rose-500 cursor-pointer"
+                        />
+                        <div>
+                          <span className="font-bold text-[#0F172A] flex items-center gap-1">
+                            <Sparkles className="w-3.5 h-3.5 text-rose-500 fill-rose-500" />
+                            Special Item
+                          </span>
+                          <span className="text-[10px] text-[#64748B] block">Show under Special Items</span>
+                        </div>
+                      </label>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block font-bold text-[#475569] mb-1">Country / Geo</label>
+                        <input
+                          type="text"
+                          value={productForm.country}
+                          onChange={e => setProductForm({ ...productForm, country: e.target.value })}
+                          placeholder="e.g. United States, Global, Spain"
+                          className="w-full p-2.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl font-medium"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-[#475569] mb-1">Account Lines</label>
+                        <select
+                          value={productForm.lines}
+                          onChange={e => setProductForm({ ...productForm, lines: e.target.value as any })}
+                          className="w-full p-2.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl font-medium"
+                        >
+                          <option value="n/a">N/A</option>
+                          <option value="2-line">2-Line Reinstated</option>
+                          <option value="3-line">3-Line Reinstated</option>
+                        </select>
                       </div>
                     </div>
                     <div className="grid grid-cols-2 gap-3">

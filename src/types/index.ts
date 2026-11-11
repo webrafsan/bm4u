@@ -23,6 +23,7 @@ export interface Product {
   guarantee: string;
   isPopular?: boolean;
   isSpecial?: boolean;
+  isFeatured?: boolean;
 }
 
 export interface CartItem {

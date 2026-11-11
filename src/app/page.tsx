@@ -51,11 +51,36 @@ export default function HomePage() {
       .catch(() => {});
   }, []);
 
-  const featuredSpecial = productsList.find(p => p.id === 'bm-2500') || productsList[0];
+  const isFeatured = (p: any) => Boolean(p.isFeatured || p.isPopular);
+  const isSpecial = (p: any) => Boolean(p.isSpecial || p.category === 'special-item');
 
-  const displayedProducts = selectedCat === 'all'
-    ? productsList.slice(0, 8)
-    : productsList.filter(p => p.category === selectedCat).slice(0, 8);
+  const dynamicCategories = React.useMemo(() => {
+    return CATEGORIES.map(cat => {
+      if (cat.id === 'all') return { ...cat, count: productsList.length };
+      if (cat.id === 'special-item') return { ...cat, count: productsList.filter(isSpecial).length };
+      return { ...cat, count: productsList.filter(p => p.category === cat.id).length };
+    });
+  }, [productsList]);
+
+  const featuredSpecial = productsList.find(p => p.id === 'bm-2500' || isSpecial(p)) || productsList[0];
+
+  const displayedProducts = React.useMemo(() => {
+    let list = productsList;
+    if (selectedCat === 'special-item') {
+      list = list.filter(isSpecial);
+    } else if (selectedCat !== 'all') {
+      list = list.filter(p => p.category === selectedCat);
+    }
+
+    // Sort featured items first!
+    const sorted = [...list].sort((a, b) => {
+      const aFeat = isFeatured(a) ? 1 : 0;
+      const bFeat = isFeatured(b) ? 1 : 0;
+      return bFeat - aFeat;
+    });
+
+    return sorted.slice(0, 12);
+  }, [productsList, selectedCat]);
 
   return (
     <div className="min-h-screen bg-[#EDF0F2] flex flex-col text-[#0F172A]">
@@ -313,24 +338,29 @@ export default function HomePage() {
 
               {/* Category Tabs */}
               <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-                {CATEGORIES.slice(0, 5).map(cat => (
+                {dynamicCategories.map(cat => (
                   <button
                     key={cat.id}
                     onClick={() => setSelectedCat(cat.id)}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                    className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 ${
                       selectedCat === cat.id
                         ? 'bg-[#FBAD18] text-[#0F172A] shadow-sm'
                         : 'bg-white text-[#475569] border border-[#CBD5E1] hover:text-[#0F172A]'
                     }`}
                   >
-                    {cat.name}
+                    <span>{cat.name}</span>
+                    <span className={`text-[10px] px-1.5 py-0.2 rounded-md ${
+                      selectedCat === cat.id ? 'bg-[#0F172A]/10 text-[#0F172A] font-black' : 'bg-[#EDF0F2] text-[#64748B]'
+                    }`}>
+                      {cat.count}
+                    </span>
                   </button>
                 ))}
               </div>
             </div>
 
             {/* Product Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">
               {displayedProducts.map(product => (
                 <ProductCard key={product.id} product={product} />
               ))}

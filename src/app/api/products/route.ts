@@ -94,8 +94,9 @@ export async function POST(req: NextRequest) {
         : (body.features ? body.features.split('\n').filter(Boolean) : ['Instant Delivery', '24h Replacement']),
       description: body.description || '',
       guarantee: body.guarantee || '24 Hours Replacement Guarantee',
-      isPopular: Boolean(body.isPopular),
+      isPopular: Boolean(body.isPopular ?? body.isFeatured),
       isSpecial: Boolean(body.isSpecial),
+      isFeatured: Boolean(body.isFeatured ?? body.isPopular),
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };

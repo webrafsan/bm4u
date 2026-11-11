@@ -40,10 +40,25 @@ function CheckoutContent() {
 
   const validQty = isNaN(quantityParam) || quantityParam < 1 ? 1 : quantityParam;
 
+  const [dynamicProduct, setDynamicProduct] = useState<any>(null);
+
   // Resolve direct product parameter if present
   const targetProduct = useMemo(() => {
     if (!productId) return null;
-    return PRODUCTS.find(p => p.id === productId || p.slug === productId) || null;
+    return PRODUCTS.find(p => p.id === productId || p.slug === productId) || dynamicProduct || null;
+  }, [productId, dynamicProduct]);
+
+  useEffect(() => {
+    if (productId && !PRODUCTS.some(p => p.id === productId || p.slug === productId)) {
+      fetch(`/api/products/${productId}`)
+        .then(r => r.json())
+        .then(d => {
+          if (d.success && d.data) {
+            setDynamicProduct(d.data);
+          }
+        })
+        .catch(() => {});
+    }
   }, [productId]);
 
   // Sync to cart in background if direct buyNow product is not yet saved
