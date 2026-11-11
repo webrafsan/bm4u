@@ -12,7 +12,9 @@ import {
   Plus, 
   Zap, 
   Globe, 
-  Clock 
+  Clock,
+  Star,
+  Sparkles
 } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
@@ -39,6 +41,12 @@ export default function ProductClient({
   const [quantity, setQuantity] = useState(1);
   const [activeTab, setActiveTab] = useState<'specs' | 'rules' | 'faq'>('specs');
   const [formatCopied, setFormatCopied] = useState(false);
+
+  const isFeatured = Boolean(product.isFeatured || product.isPopular);
+  const isSpecial = Boolean(product.isSpecial || product.category === 'special-item');
+  const discount = product.originalPrice && product.originalPrice > product.price
+    ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
+    : null;
 
   const handleBuyNow = () => {
     buyNow(product, quantity);
@@ -88,8 +96,22 @@ export default function ProductClient({
                 <div className="absolute -top-20 -right-20 w-60 h-60 bg-[#FBAD18]/15 rounded-full blur-3xl pointer-events-none" />
 
                 <div>
-                  <div className="flex items-center justify-between gap-2 mb-6">
-                    <div className="flex items-center gap-2">
+                  <div className="flex items-center justify-between gap-2 mb-6 flex-wrap">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {isFeatured && (
+                        <span className="inline-flex items-center gap-1 text-xs font-black uppercase tracking-wider text-[#92400E] bg-gradient-to-r from-[#FEF3C7] to-[#FDE68A] border border-[#FCD34D] px-2.5 py-1 rounded-lg shadow-2xs">
+                          <Star className="w-3.5 h-3.5 fill-[#F59E0B] text-[#F59E0B]" />
+                          Featured
+                        </span>
+                      )}
+
+                      {isSpecial && (
+                        <span className="inline-flex items-center gap-1 text-xs font-black uppercase tracking-wider text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-lg shadow-2xs">
+                          <Sparkles className="w-3.5 h-3.5 text-rose-500 fill-rose-500" />
+                          Special Item
+                        </span>
+                      )}
+
                       {product.country && (
                         <span className="badge-calon text-xs py-1 px-3">
                           <Globe className="w-3.5 h-3.5" />
@@ -183,6 +205,11 @@ export default function ProductClient({
                       ${product.price.toLocaleString()}
                     </span>
                     <span className="text-xs text-[#64748B] font-bold">USD</span>
+                    {discount && (
+                      <span className="text-xs font-bold text-[#10B981] bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md ml-1">
+                        Save {discount}%
+                      </span>
+                    )}
                   </div>
                 </div>
 

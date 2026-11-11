@@ -23,6 +23,7 @@ export interface Product {
   guarantee: string;
   isPopular?: boolean;
   isSpecial?: boolean;
+  isFeatured?: boolean;
   // Optional SEO overrides; keywords is a comma-separated string or a list.
   metaTitle?: string;
   metaDescription?: string;
